@@ -26,7 +26,7 @@ yarn-debug.log*
 yarn-error.log*
 *.pyc
 
-kh2fmbr/randomizations/*
+khbr/randomizations/*
 
 tests_debug.py
 *.zip
@@ -36,7 +36,7 @@ tests_debug.py
 __pycache__
 
 dist
-kh2fmbr.egg-info
+khbr.egg-info
 devmod
 extracted_data
 
@@ -54,7 +54,7 @@ custom.stuff
 override_locations.yaml
 override_enemies.yaml
 
-kh2fmbr/build
+khbr/build
 
 PyPI-Recovery-Codes-roromaniac.txt
 .pypirc

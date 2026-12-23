@@ -1,11 +1,11 @@
-import kh2fmbr
+import khbr
 from setuptools import setup, find_packages
 
 with open('README.md') as f:
     long_description = f.read()
 
 setup(
-	name = 'kh2fmbr',
+	name = 'khbr',
 	packages = find_packages(),
 	include_package_data=True,
 	version = '0.0.1',
