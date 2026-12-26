@@ -38,7 +38,7 @@ class LocationManager:
 
     def set_locations(self):
         with open(os.path.join(os.path.dirname(__file__), "data", "locations.yaml")) as f:
-            locations_f = yaml.safe_load(f, Loader=yaml.FullLoader)
+            locations_f = yaml.safe_load(f)
         if DEBUG_LOCATIONS:
             newlocations = {}
             for world in locations_f:
