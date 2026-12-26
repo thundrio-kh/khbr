@@ -122,7 +122,7 @@ class Randomizer:
         mod_yaml = game.generate_mod_basics(newname)
         moddir, rmmoddir = self._make_tmpdir()
         
-        assets = game.generate_files(moddir, randomization)
+        assets = game.generate_files(moddir, randomization, spoilers=game.spoilers)
         if dumpspoilers:
             if game.spoilers["boss"] or game.spoilers["enemy"]:
                 with open(os.path.join(moddir, "spoilers.txt"), "w") as f:
@@ -200,7 +200,7 @@ class Randomizer:
 
         randomization = game.perform_randomization(options)
     
-        assets = game.generate_files(randomization=randomization, outzip=outZip)
+        assets = game.generate_files(randomization=randomization, outzip=outZip, spoilers=game.spoilers)
         modobj["assets"] += assets
         return create_spoiler_text(game.spoilers)
     

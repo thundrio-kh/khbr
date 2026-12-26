@@ -116,6 +116,30 @@ class EnemyManager:
             if self.enemy_records[name]["obj_id"] == id:
                 return self.enemy_records[name]
         return None
+    
+    def lookup_object_by_id_and_vars(self, obj_id, arg1, arg2):
+        """
+        Look up boss/enemy by ObjectId AND Argument1/Argument2 (vars).
+        This is needed because variants like Larxene and Larxene (Data) share the same obj_id
+        but differ by vars (Argument1/Argument2).
+        """
+        for name in self.enemy_records:
+            record = self.enemy_records[name]
+            if record["obj_id"] == obj_id:
+                # Check if vars match (Argument1/Argument2)
+                vars_match = False
+                if "vars" in record and len(record["vars"]) >= 2:
+                    if record["vars"][0] == arg1 and record["vars"][1] == arg2:
+                        vars_match = True
+                elif arg1 == 0 and arg2 == 0:
+                    # Default case: if record has no vars or empty vars, and args are 0,0, match
+                    if "vars" not in record or len(record["vars"]) == 0 or (len(record["vars"]) == 2 and record["vars"][0] == 0 and record["vars"][1] == 0):
+                        vars_match = True
+                
+                if vars_match:
+                    return record
+        # Fallback: if no exact match found, return first match by obj_id (for backwards compatibility)
+        return self.lookup_object_by_id(obj_id)
 
     def get_parent(self, name):
         child = self.enemy_records.get(name)
@@ -211,10 +235,11 @@ class EnemyManager:
             avail = [] # These are bosses that are allowed to be here
             for dest_boss_name in bosses:
                 dest_boss = bosses[dest_boss_name]
-                if dest_boss_name == source_boss_name:
-                    # Boss should always be allowed to be in it's own location
-                    avail.append(dest_boss_name)
-                    continue
+                # BOSS SHOULD BE ALLOWED TO BE BANNED FROM ITS OWN LOCATION
+                # if dest_boss_name == source_boss_name:
+                #     # Boss should always be allowed to be in it's own location
+                #     avail.append(dest_boss_name)
+                #     continue
                 if self.isReplacementBlocked(source_boss, dest_boss):
                     continue
                 if self.source_room_has_space(source_boss, dest_boss, maxsize):

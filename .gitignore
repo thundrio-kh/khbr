@@ -37,6 +37,8 @@ __pycache__
 
 dist
 khbr.egg-info
+devmod
+extracted_data
 
 client_secret.json
 sheets.googleapis.com-python.json
@@ -53,3 +55,10 @@ override_locations.yaml
 override_enemies.yaml
 
 khbr/build
+
+PyPI-Recovery-Codes-roromaniac.txt
+.pypirc
+
+# python environment 
+.vscode
+khbr_env/

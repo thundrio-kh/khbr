@@ -24,7 +24,7 @@ class LocationManager:
 
     def set_btlmap(self):
         with open(os.path.join(self.basepath, "btl-ard-data.yml")) as f:
-            self.btlmap = yaml.load(f)
+            self.btlmap = yaml.safe_load(f)
 
     def get_sp_max_enemy_types(self, room, unit):
         max_types = self.btlmap["{}-{}".format(self.locmap[room], unit)].get("max_variety", "NOT_FOUND")
@@ -38,7 +38,7 @@ class LocationManager:
 
     def set_locations(self):
         with open(os.path.join(os.path.dirname(__file__), "data", "locations.yaml")) as f:
-            locations_f = yaml.load(f, Loader=yaml.FullLoader)
+            locations_f = yaml.safe_load(f)
         if DEBUG_LOCATIONS:
             newlocations = {}
             for world in locations_f:

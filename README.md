@@ -1,6 +1,6 @@
-To install
-
+```bash
 pip install khbr
+```
 
 Setup an environment variable called "USE_KH2_GITPATH" which points to one level above your extracted KH2 directory (which should be called KH2)
 
@@ -19,6 +19,7 @@ Instructions to build boss rush alpha exe
 * zip up the folder, and upload to gdrive
 
 Instructions for building
+* change the version in setup.py and the log message in kingdomhearts2.py to match
 * open linux terminal
 * cd /mnt/c/Users/12sam/Desktop/git/khbr
 * rm -rf build dist *.egg_info

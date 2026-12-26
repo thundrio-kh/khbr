@@ -409,15 +409,75 @@ class AssetGenerator:
             roomasset["multi"] = multi
         return roomasset
 
-    def generateSpawns(self, replacement_spawns, subtract_map):
+    def generateSpawns(self, replacement_spawns, subtract_map, spoilers=None):
+        """
+        Apply replacement spawns. If spoilers dict is passed, boss spoilers are
+        built from the actual spawn file (slot -> old ObjectId -> name), so the
+        spoiler log is guaranteed to match what is written.
+        """
         original_spawns = self.location_manager.locations
 
         if not replacement_spawns:
             return
 
+        # Boss spoilers: create_seed already set them (including self-replacements). We overwrite
+        # with spawn-file-accurate names only for bosses we actually write here.
+        # Game names that are overridden by location (e.g. Hydra, Shadow Stalker) must not appear in the log.
+        overridden_game_names = set()
+        written_spoiler_keys = set()  # Keys we wrote; never remove these (e.g. Larxene is both a game name and a display name)
         text_spoilers = {
             "final_fights": []
         }
+
+        def _key_eq(a, b):
+            """Key equality for YAML str/int (e.g. '64' vs 64, '3' vs 3)."""
+            if a == b:
+                return True
+            if a is None or b is None:
+                return False
+            return str(a) == str(b)
+
+        def _override_name_for_slot(basespawns, spid, entity_index):
+            """Get override display name for this (sp_id, entity index) in this room.
+            Scans all spawnpoints and sp_ids so we always get the right name (e.g. Vexen vs Vexen (Data))
+            regardless of spawnpoint name or index type (str/int from YAML)."""
+            if not basespawns:
+                return None
+            spawnpoints = basespawns.get("spawnpoints", {}) or {}
+            for sp_data in spawnpoints.values():
+                sp_ids = (sp_data or {}).get("sp_ids", {}) or {}
+                # Get entity list for this sp_id (try exact, then str/int variant)
+                entities = sp_ids.get(spid)
+                if not entities and sp_ids:
+                    alt = int(spid) if isinstance(spid, str) and str(spid).isdigit() else str(spid)
+                    entities = sp_ids.get(alt)
+                if not entities and sp_ids:
+                    for key in sp_ids:
+                        if _key_eq(key, spid):
+                            entities = sp_ids[key]
+                            break
+                if not entities:
+                    continue
+                for e in entities:
+                    if _key_eq(e.get("index"), entity_index):
+                        name = (e.get("name") or "").strip()
+                        if name:
+                            return name
+                # Single-entity list: match by position when index matches or is missing
+                if entity_index < len(entities):
+                    e = entities[entity_index]
+                    if _key_eq(e.get("index"), entity_index) or e.get("index") is None:
+                        name = (e.get("name") or "").strip()
+                        if name:
+                            return name
+                # Fallback: use first boss/name in this sp_id list (e.g. only one boss per sp_id)
+                for e in entities:
+                    if e.get("isboss") and (e.get("name") or "").strip():
+                        return (e.get("name") or "").strip()
+                for e in entities:
+                    if (e.get("name") or "").strip():
+                        return (e.get("name") or "").strip()
+            return None
 
         def getworld(b):
             if b.get("msn"):
@@ -433,11 +493,20 @@ class AssetGenerator:
 
         for w, world in replacement_spawns.items():
             for r, room in world.items():
-                ardname = self.location_manager.get_ardname(r)
-                
+                try:
+                    ardname = self.location_manager.get_ardname(r)
+                except (KeyError, TypeError):
+                    continue
                 roomasset = self.getDefaultRoomAsset(ardname)
-
-                basespawns = original_spawns[w][r]
+                # Look up room data (override) so spoiler keys match location names (e.g. Vexen vs Vexen (Data))
+                basespawns = original_spawns.get(w, {}).get(r)
+                if basespawns is None and r:
+                    for _w, _world in original_spawns.items():
+                        if r in _world:
+                            basespawns = _world[r]
+                            break
+                if basespawns is None:
+                    basespawns = {}
                 btlmods = {"adds": basespawns.get("battlescriptadds", {}) }
                 if self.is_boss_rush:
                     for k,v in basespawns.get("battlescriptadds_br", {}).items():
@@ -475,7 +544,17 @@ class AssetGenerator:
                                 if old_spawn_index >= len(old_spid["Entities"]):
                                     continue # Case like AX1 room where AX1 was replaced subtracting the spawns that got replaced by the icy cube... Smelly way to fix this
                                 old_spawn = old_spid["Entities"][old_spawn_index]
-                                old_obj = self.enemy_manager.lookup_object_by_id(old_spawn["ObjectId"])
+                                # Use id+vars lookup to correctly identify boss variants (e.g. Larxene vs Larxene (Data))
+                                old_obj = self.enemy_manager.lookup_object_by_id_and_vars(
+                                    old_spawn["ObjectId"],
+                                    old_spawn.get("Argument1", 0),
+                                    old_spawn.get("Argument2", 0)
+                                )
+                                if not old_obj:
+                                    log_output("Warning: Could not find enemy record for ObjectId={} arg1={} arg2={} at w={} r={} sp={} spid={} idx={}".format(
+                                        old_spawn["ObjectId"], old_spawn.get("Argument1", 0), old_spawn.get("Argument2", 0),
+                                        w, r, spn, i, old_spawn_index), log_level=0)
+                                    continue
                                 if old_obj.get("story_level", 0) > 0 and self.force_story_boss_levels:
                                     prg = old_obj["program"]
                                     if old_obj["program"] in btlmods["adds"]:
@@ -487,6 +566,23 @@ class AssetGenerator:
 
                                 if old_spawn["ObjectId"] == 1543 and new_entity["name"] == "Grim Reaper II" and old_spawn["Argument1"] == 0: # Grim Reaper II is replacing itself
                                     gr2_self_replace = True
+
+                                # Spoiler: for each boss we write, set spoiler key -> boss actually placed there.
+                                # Key from override by (sp_id, index) so each arena gets its own line (e.g. Vexen vs Vexen (Data)).
+                                if spoilers is not None and old_obj.get("type") == "boss":
+                                    actual_old_name = old_obj["name"]
+                                    spoiler_key = _override_name_for_slot(basespawns, i, old_spawn_index)
+                                    if not spoiler_key:
+                                        spoiler_key = actual_old_name
+                                    is_override_slot = spoiler_key != actual_old_name
+                                    if is_override_slot:
+                                        overridden_game_names.add(actual_old_name)
+                                    # Always set this slot to the boss we wrote so spoiler matches the files.
+                                    spoilers["boss"][spoiler_key] = new_entity["name"]
+                                    written_spoiler_keys.add(spoiler_key)
+                                    log_output("Spoiler set from spawn: {} -> {} (w={} r={} sp={} spid={} idx={} obj_id={} arg1={} arg2={})".format(
+                                        spoiler_key, new_entity["name"], w, r, spn, i, old_spawn_index,
+                                        old_spawn["ObjectId"], old_spawn.get("Argument1", 0), old_spawn.get("Argument2", 0)), log_level=1)
 
                                 final_txt = final_fight_text(old_spawn, new_entity["name"])
                                 if final_txt:
@@ -537,6 +633,12 @@ class AssetGenerator:
                     self.generateEvt(evt_mod["world"], evt_mod["room"], evt_mod["program"], roomasset["source"], options=evt_mod["options"])
             
                 self.assets.append(roomasset)
+        # Remove vanilla boss names that were overridden (e.g. Hydra, Shadow Stalker, Jafar) so they never appear in the spoiler log.
+        # Do not remove a key that we also wrote (e.g. Larxene is a display name for its own slot, so keep it).
+        if spoilers is not None and overridden_game_names:
+            for k in overridden_game_names:
+                if k not in written_spoiler_keys:
+                    spoilers["boss"].pop(k, None)
         if text_spoilers["final_fights"]:
             textasset = self.modwriter.writeMSG("eh", text_spoilers["final_fights"])
             self.assets.append(textasset)
