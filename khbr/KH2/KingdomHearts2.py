@@ -72,7 +72,7 @@ class KingdomHearts2:
                                 "type": "override", "possible_values": [], "hidden_values": []},
             "override_enemies": {"display_name": "Override Enemies YAML File", "description": "A local override_enemies.yaml file that overrides (THE ENEMIES)",
                                 "type": "override", "possible_values": [], "hidden_values": []},
-            "override_location_ard_map": {"display_name": "Override Location ARD Map JSON File", "description": "A local location-ard-map.json file that overrides (THE LOCATION ARD MAP)",
+            "override_location_ard_map": {"display_name": "Override Location ARD Map JSON File", "description": "A local override_location-ard-map.json file that overrides (THE LOCATION ARD MAP)",
                                 "type": "override", "possible_values": [], "hidden_values": []},
         }
     def get_hidden_options(self):
